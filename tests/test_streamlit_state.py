@@ -59,6 +59,97 @@ class StreamlitStateTests(unittest.TestCase):
                 1,
             )
 
+    def test_deduplicates_same_company_and_title_across_locations(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = LocalJsonStore(Path(temp_dir))
+            store.replace_document(
+                "dashboard_snapshot.json",
+                {
+                    "version": 1,
+                    "jobs": [
+                        {
+                            "source": "CohnReznick LLP",
+                            "external_id": "chicago",
+                            "title": "Transaction Advisory - Senior Associate",
+                            "company": "CohnReznick LLP",
+                            "location": "Chicago, Illinois",
+                            "remote": True,
+                            "active": True,
+                            "matches_filters": True,
+                        },
+                        {
+                            "source": "CohnReznick LLP",
+                            "external_id": "los-angeles",
+                            "title": "Transaction Advisory - Senior Associate",
+                            "company": "CohnReznick LLP",
+                            "location": "Los Angeles, California",
+                            "remote": True,
+                            "active": True,
+                            "matches_filters": True,
+                        },
+                    ],
+                },
+                "fixture",
+            )
+
+            jobs, _ = load_dashboard_data(store)
+
+            self.assertEqual(len(jobs), 1)
+            self.assertEqual(jobs[0]["duplicate_count"], 2)
+            self.assertEqual(jobs[0]["location"], "Remote")
+
+    def test_deduplication_preserves_reviewed_duplicate(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = LocalJsonStore(Path(temp_dir))
+            store.replace_document(
+                "dashboard_snapshot.json",
+                {
+                    "version": 1,
+                    "jobs": [
+                        {
+                            "source": "Example",
+                            "external_id": "new-location",
+                            "title": "Advisory Associate",
+                            "company": "Example",
+                            "location": "Remote",
+                            "remote": True,
+                            "active": True,
+                            "matches_filters": True,
+                        },
+                        {
+                            "source": "Example",
+                            "external_id": "saved-location",
+                            "title": "Advisory Associate",
+                            "company": "Example",
+                            "location": "San Diego, California",
+                            "remote": False,
+                            "active": True,
+                            "matches_filters": True,
+                        },
+                    ],
+                },
+                "fixture",
+            )
+            store.replace_document(
+                "reviews.json",
+                {
+                    "version": 1,
+                    "reviews": {
+                        job_key("Example", "saved-location"): {
+                            "status": "interested",
+                            "note": "Review this role",
+                        }
+                    },
+                },
+                "fixture",
+            )
+
+            jobs, _ = load_dashboard_data(store)
+
+            self.assertEqual(len(jobs), 1)
+            self.assertEqual(jobs[0]["external_id"], "saved-location")
+            self.assertEqual(len(filter_jobs(jobs, view="saved")), 1)
+
     def test_updates_review_and_creates_manual_job(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             store = LocalJsonStore(Path(temp_dir))

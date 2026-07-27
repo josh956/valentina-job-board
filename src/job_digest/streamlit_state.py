@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 from typing import Protocol
 from uuid import uuid4
@@ -24,6 +25,79 @@ class JsonStore(Protocol):
         message: str,
     ) -> JsonDocument:
         ...
+
+
+def _normalized_group_value(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+
+def _deduplicate_jobs(
+    jobs: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    groups: dict[tuple[str, str], list[dict[str, object]]] = {}
+    for job in jobs:
+        if job.get("manual"):
+            group_key = (
+                _normalized_group_value(job.get("source")),
+                str(job.get("external_id") or ""),
+            )
+        else:
+            group_key = (
+                _normalized_group_value(
+                    job.get("company") or job.get("source")
+                ),
+                _normalized_group_value(job.get("title")),
+            )
+        groups.setdefault(group_key, []).append(job)
+
+    status_priority = {
+        "new": 0,
+        "dismissed": 1,
+        "interested": 2,
+        "applied": 3,
+    }
+    deduplicated: list[dict[str, object]] = []
+    for group in groups.values():
+        def rank(job: dict[str, object]) -> tuple[object, ...]:
+            location = str(job.get("location") or "").casefold()
+            location_priority = (
+                2 if "san diego" in location else 1 if job.get("remote") else 0
+            )
+            return (
+                status_priority.get(
+                    str(job.get("review_status") or "new"),
+                    0,
+                ),
+                bool(job.get("active")),
+                bool(job.get("matches_filters")),
+                location_priority,
+                str(job.get("published_date") or ""),
+                str(job.get("last_seen_at") or ""),
+                bool(job.get("summary")),
+                str(job.get("external_id") or ""),
+            )
+
+        representative = dict(max(group, key=rank))
+        locations = sorted(
+            {
+                str(job.get("location") or "").strip()
+                for job in group
+                if str(job.get("location") or "").strip()
+            }
+        )
+        representative["duplicate_count"] = len(group)
+        representative["duplicate_locations"] = locations
+        representative_location = str(
+            representative.get("location") or ""
+        ).casefold()
+        if (
+            representative.get("remote")
+            and "san diego" not in representative_location
+        ):
+            representative["location"] = "Remote"
+        deduplicated.append(representative)
+
+    return deduplicated
 
 
 def load_dashboard_data(
@@ -70,7 +144,7 @@ def load_dashboard_data(
         jobs.append(job)
 
     generated_at = snapshot.get("generated_at")
-    return jobs, str(generated_at) if generated_at else None
+    return _deduplicate_jobs(jobs), str(generated_at) if generated_at else None
 
 
 def update_review(

@@ -176,6 +176,9 @@ def _render_job(job: dict[str, object], view: str) -> None:
                 if value
             )
         )
+        duplicate_count = int(job.get("duplicate_count") or 1)
+        if duplicate_count > 1:
+            st.caption(f"CONSOLIDATED FROM {duplicate_count} LOCATION LISTINGS")
 
         salary = str(job.get("salary_range") or "").strip()
         if salary:
