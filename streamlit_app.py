@@ -373,7 +373,7 @@ with filter_columns[1]:
         placeholder="Search titles, firms, locations, or descriptions",
     )
 with filter_columns[2]:
-    page_size = st.selectbox("Jobs per page", [20, 40, 80], index=0)
+    page_size = st.selectbox("Jobs per page", [20, 40, 80], index=2)
 
 filtered_jobs = filter_jobs(
     jobs,
