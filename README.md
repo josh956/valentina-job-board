@@ -2,6 +2,9 @@
 
 Public deployment shell for a personal Streamlit job-review workspace.
 
+Hosted app:
+`https://vjob-board-ahcpbdqtx54nt2hrs4f5app.streamlit.app`
+
 This repository contains only the browser interface and its JSON persistence
 client. It does not contain job data, review notes, email credentials, recipient
 addresses, crawler configuration, or generated exports.
