@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.DS_Store
+state/
+data/
+logs/
+config.json
+.env
+.streamlit/secrets.toml
+src/*.egg-info/
+*.sqlite3
