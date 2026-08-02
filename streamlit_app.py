@@ -378,6 +378,7 @@ with filter_columns[1]:
 with filter_columns[2]:
     exclude_big_four = st.checkbox(
         "Exclude Big Four",
+        value=True,
         help="Hide Deloitte and KPMG jobs from this view.",
     )
 with filter_columns[3]:
