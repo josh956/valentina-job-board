@@ -82,6 +82,10 @@ class GitHubJsonStore:
         encoded_path = urllib.parse.quote(path.strip("/"), safe="/")
         return f"{self.api_base}/repos/{self.repository}/contents/{encoded_path}"
 
+    def _blob_url(self, sha: str) -> str:
+        encoded_sha = urllib.parse.quote(sha, safe="")
+        return f"{self.api_base}/repos/{self.repository}/git/blobs/{encoded_sha}"
+
     def _request(
         self,
         url: str,
@@ -127,12 +131,23 @@ class GitHubJsonStore:
             raise
         if not isinstance(response, dict):
             raise RuntimeError(f"Unexpected GitHub response for {path}")
+        sha = str(response.get("sha") or "") or None
         encoded = str(response.get("content") or "").replace("\n", "")
+        if not encoded and sha and int(response.get("size") or 0) > 0:
+            # GitHub's Contents API omits inline content for files larger than
+            # 1 MB and reports ``encoding: none``.  The Git Blobs endpoint
+            # continues to return those files as base64 (up to 100 MB).
+            blob_response = self._request(self._blob_url(sha))
+            if not isinstance(blob_response, dict):
+                raise RuntimeError(f"Unexpected GitHub blob response for {path}")
+            encoded = str(blob_response.get("content") or "").replace("\n", "")
+            if not encoded:
+                raise RuntimeError(f"GitHub blob {sha} contained no data for {path}")
         content = base64.b64decode(encoded).decode("utf-8") if encoded else "{}"
         document = json.loads(content)
         if not isinstance(document, dict):
             raise RuntimeError(f"GitHub document {path} must contain a JSON object")
-        return document, str(response.get("sha") or "") or None
+        return document, sha
 
     def read_document(
         self,
