@@ -344,8 +344,17 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+exclude_big_four_enabled = bool(
+    st.session_state.get("exclude_big_four", True)
+)
 counts = {
-    label: sum(1 for job in jobs if job_matches_view(job, view))
+    label: len(
+        filter_jobs(
+            jobs,
+            view=view,
+            exclude_big_four=exclude_big_four_enabled,
+        )
+    )
     for label, view in VIEWS.items()
 }
 metric_columns = st.columns(4)
@@ -379,6 +388,7 @@ with filter_columns[2]:
     exclude_big_four = st.checkbox(
         "Exclude Big Four",
         value=True,
+        key="exclude_big_four",
         help="Hide Deloitte and KPMG jobs from this view.",
     )
 with filter_columns[3]:
