@@ -12,6 +12,29 @@ from job_digest.streamlit_state import (
 
 
 class StreamlitStateTests(unittest.TestCase):
+    def test_can_exclude_deloitte_and_kpmg(self) -> None:
+        jobs = [
+            {
+                "source": source,
+                "external_id": str(index),
+                "title": "Advisory Associate",
+                "company": source,
+                "active": True,
+                "matches_filters": True,
+                "hidden_by_title": False,
+                "review_status": "new",
+            }
+            for index, source in enumerate(("Deloitte", "KPMG", "RSM"), start=1)
+        ]
+
+        filtered = filter_jobs(
+            jobs,
+            view="matches",
+            exclude_big_four=True,
+        )
+
+        self.assertEqual([job["source"] for job in filtered], ["RSM"])
+
     def test_merges_snapshot_and_review_state(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             store = LocalJsonStore(Path(temp_dir))

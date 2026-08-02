@@ -364,7 +364,7 @@ view = VIEWS[view_label]
 
 view_jobs = [job for job in jobs if job_matches_view(job, view)]
 available_sources = sorted({str(job.get("source")) for job in view_jobs})
-filter_columns = st.columns([2, 4, 1.2])
+filter_columns = st.columns([2, 4, 1.5, 1.2])
 with filter_columns[0]:
     source_filter = st.selectbox(
         "Firm",
@@ -376,6 +376,11 @@ with filter_columns[1]:
         placeholder="Search titles, firms, locations, or descriptions",
     )
 with filter_columns[2]:
+    exclude_big_four = st.checkbox(
+        "Exclude Big Four",
+        help="Hide Deloitte and KPMG jobs from this view.",
+    )
+with filter_columns[3]:
     page_size = st.selectbox("Jobs per page", [20, 40, 80], index=2)
 
 filtered_jobs = filter_jobs(
@@ -383,6 +388,7 @@ filtered_jobs = filter_jobs(
     view=view,
     source=source_filter,
     query=query,
+    exclude_big_four=exclude_big_four,
 )
 page_count = max(1, (len(filtered_jobs) + page_size - 1) // page_size)
 page = 1

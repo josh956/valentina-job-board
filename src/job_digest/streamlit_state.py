@@ -9,6 +9,9 @@ from job_digest.cloud_data import JsonDocument, job_key
 from job_digest.models import REVIEW_STATUSES
 
 
+BIG_FOUR_SOURCES = frozenset({"deloitte", "kpmg"})
+
+
 class JsonStore(Protocol):
     def read_document(
         self,
@@ -273,6 +276,7 @@ def filter_jobs(
     view: str,
     source: str = "All firms",
     query: str = "",
+    exclude_big_four: bool = False,
 ) -> list[dict[str, object]]:
     normalized_query = query.casefold().strip()
     filtered: list[dict[str, object]] = []
@@ -280,6 +284,12 @@ def filter_jobs(
         if not job_matches_view(job, view):
             continue
         if source != "All firms" and str(job.get("source")) != source:
+            continue
+        company = str(job.get("company") or job.get("source") or "").casefold()
+        source_name = str(job.get("source") or "").casefold()
+        if exclude_big_four and (
+            company in BIG_FOUR_SOURCES or source_name in BIG_FOUR_SOURCES
+        ):
             continue
         if normalized_query:
             haystack = " ".join(
